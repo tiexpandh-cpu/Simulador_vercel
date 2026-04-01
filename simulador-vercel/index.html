@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#D85A30">
+  <title>Simulador de Viabilidade</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+    :root{
+      --orange:#D85A30;--blue:#185FA5;--green:#3B6D11;
+      --green-light:#EAF3DE;--green-text:#27500A;
+      --amber-light:#FAEEDA;--amber-text:#633806;
+      --red-light:#FCEBEB;--red-text:#791F1F;
+      --bg:#F5F5F3;--surface:#FFFFFF;--border:rgba(0,0,0,0.1);
+      --text:#1a1a1a;--muted:#666;--hint:#999;
+      --r:12px;--rs:8px
+    }
+    @media(prefers-color-scheme:dark){
+      :root{
+        --bg:#1a1a1a;--surface:#252525;--border:rgba(255,255,255,0.1);
+        --text:#f0f0f0;--muted:#aaa;--hint:#666;
+        --green-light:#1a2e0a;--green-text:#97C459;
+        --amber-light:#2e1f0a;--amber-text:#FAC775;
+        --red-light:#2e0a0a;--red-text:#F09595
+      }
+    }
+    html,body{height:100%;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:var(--text)}
+    .app{display:flex;flex-direction:column;height:100vh;max-width:480px;margin:0 auto}
+    .header{background:var(--surface);border-bottom:0.5px solid var(--border);padding:12px 16px 0;flex-shrink:0}
+    .header-top{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+    .logo{width:10px;height:10px;background:var(--orange);clip-path:polygon(0 50%,40% 0,40% 30%,100% 30%,100% 70%,40% 70%,40% 100%);flex-shrink:0}
+    .header-top span{font-size:16px;font-weight:600;color:var(--text)}
+    .tabs{display:flex;overflow-x:auto;scrollbar-width:none}
+    .tabs::-webkit-scrollbar{display:none}
+    .tab{padding:8px 14px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;border:none;background:none;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px;flex-shrink:0}
+    .tab.active{color:var(--orange);border-bottom-color:var(--orange)}
+    .content{flex:1;overflow-y:auto;padding:14px;-webkit-overflow-scrolling:touch;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+    .section{display:none}.section.active{display:block}
+    .card{background:var(--surface);border-radius:var(--r);border:0.5px solid var(--border);padding:14px;margin-bottom:12px}
+    .card-title{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px}
+    .metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+    .metric{background:var(--surface);border-radius:var(--rs);border:0.5px solid var(--border);padding:12px}
+    .metric.hi{border-color:var(--orange)}.metric.hi .mv{color:var(--orange)}
+    .metric.vgv{border-color:var(--blue)}.metric.vgv .mv{color:var(--blue)}
+    .metric.profit{border-color:var(--green)}.metric.profit .mv{color:var(--green)}
+    .ml{font-size:10px;color:var(--muted);margin-bottom:4px}
+    .mv{font-size:18px;font-weight:600;color:var(--text);line-height:1.2}
+    .ms{font-size:11px;color:var(--muted);margin-top:3px}
+    .sl-group{margin-bottom:16px}
+    .sl-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+    .sl-label{font-size:13px;color:var(--muted)}
+    .sl-val{font-size:14px;font-weight:600;color:var(--orange)}
+    input[type=range]{width:100%;height:4px;-webkit-appearance:none;appearance:none;background:var(--border);border-radius:2px;outline:none;cursor:pointer}
+    input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--orange);cursor:pointer}
+    input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--orange);cursor:pointer;border:none}
+    select{width:100%;font-size:14px;padding:10px 12px;border-radius:var(--rs);border:0.5px solid var(--border);background:var(--bg);color:var(--text);outline:none}
+    .stk{height:26px;border-radius:5px;overflow:hidden;display:flex;width:100%;margin:8px 0}
+    .sg{height:100%;transition:width .3s}
+    .legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+    .leg-item{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+    .leg-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+    .bt-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:0.5px solid var(--border);font-size:13px}
+    .bt-row:last-child{border-bottom:none}
+    .bt-key{color:var(--muted);display:flex;align-items:center;gap:5px}
+    .bt-val{font-weight:600;color:var(--text)}.bt-val.accent{color:var(--orange)}
+    .badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600}
+    .bg{background:var(--green-light);color:var(--green-text)}
+    .bo{background:var(--amber-light);color:var(--amber-text)}
+    .br{background:var(--red-light);color:var(--red-text)}
+    .btn{padding:10px 16px;font-size:13px;font-weight:500;border-radius:var(--rs);border:0.5px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
+    .btn:active{opacity:.7}
+    .btn.primary{background:var(--orange);color:#fff;border-color:var(--orange)}
+    .btn.full{width:100%;padding:13px;font-size:14px;font-weight:600}
+    .comp-card{background:var(--surface);border-radius:var(--r);border:0.5px solid var(--border);padding:14px;margin-bottom:10px}
+    .comp-card.base-sc{border:2px solid var(--orange)}
+    .comp-name{font-size:14px;font-weight:600;color:var(--text);margin-bottom:10px}
+    .comp-row{display:flex;justify-content:space-between;padding:5px 0;font-size:13px;border-bottom:0.5px solid var(--border)}
+    .comp-row:last-child{border-bottom:none}
+    .comp-key{color:var(--muted)}.comp-val{font-weight:600;color:var(--text)}
+    .comp-val.pos{color:var(--green)}.comp-val.neg{color:#A32D2D}
+    .diff-pill{font-size:10px;padding:1px 5px;border-radius:7px;margin-left:4px;font-weight:600}
+    .diff-pos{background:var(--green-light);color:var(--green-text)}
+    .diff-neg{background:var(--red-light);color:var(--red-text)}
+    .empty-state{text-align:center;padding:3rem 1rem;color:var(--hint);font-size:14px;line-height:1.6}
+    .sens-row{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+    .sens-label{font-size:12px;color:var(--muted);flex:1}
+    .sens-bar-bg{width:100px;height:14px;background:var(--bg);border-radius:3px;overflow:hidden;flex-shrink:0}
+    .sens-bar-fill{height:100%;border-radius:3px;transition:width .3s}
+    .sens-pct{font-size:12px;font-weight:600;width:44px;text-align:right;flex-shrink:0}
+    .heat-wrap{overflow-x:auto}
+    .heat-table{border-collapse:collapse;font-size:11px;width:100%}
+    .heat-table th{padding:4px 6px;color:var(--muted);font-weight:400;text-align:center;white-space:nowrap}
+    .heat-table td{padding:5px 6px;text-align:center;font-weight:500}
+    .chart-wrap{position:relative;height:220px;margin-top:8px}
+    .export-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:0.5px solid var(--border);font-size:14px}
+    .export-row:last-child{border-bottom:none}
+    .export-key{color:var(--muted)}.export-val{font-weight:600;color:var(--text)}
+    .btn-group{display:flex;flex-direction:column;gap:10px}
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-top">
+      <div class="logo"></div>
+      <span>Simulador de Viabilidade</span>
+    </div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('simulador')">Simulador</button>
+      <button class="tab" onclick="switchTab('comparacao')">Comparar</button>
+      <button class="tab" onclick="switchTab('sensibilidade')">Sensibilidade</button>
+      <button class="tab" onclick="switchTab('evolucao')">Evolução</button>
+      <button class="tab" onclick="switchTab('exportar')">Exportar</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <div id="sec-simulador" class="section active">
+      <div class="metrics">
+        <div class="metric hi"><div class="ml">LUCRO / UNIDADE</div><div class="mv" id="s-lucro">R$ 32.940</div><div class="ms">Margem: <span id="s-margem">14,5%</span> <span class="badge bg" id="s-badge">boa</span></div></div>
+        <div class="metric vgv"><div class="ml">VGV TOTAL</div><div class="mv" id="s-vgv">R$ 19,3M</div><div class="ms" id="s-lotes-label">85 lotes</div></div>
+        <div class="metric profit"><div class="ml">LUCRO TOTAL</div><div class="mv" id="s-ltotal">R$ 2,8M</div><div class="ms">ROI: <span id="s-roi">17,0%</span></div></div>
+        <div class="metric"><div class="ml">PONTO DE EQUILÍBRIO</div><div class="mv" id="s-pe">R$ 194.060</div><div class="ms">Custo/unidade</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Parâmetros</div>
+        <div class="sl-group"><div class="sl-row"><span class="sl-label">Preço de venda (R$)</span><span class="sl-val" id="v-preco">R$ 227.000</span></div><input type="range" id="preco" min="150000" max="500000" step="1000" value="227000"></div>
+        <div class="sl-group"><div class="sl-row"><span class="sl-label">Custo de construção (R$/m²)</span><span class="sl-val" id="v-custo">R$ 2.250/m²</span></div><input type="range" id="custo" min="1500" max="4000" step="50" value="2250"></div>
+        <div class="sl-group"><div class="sl-row"><span class="sl-label">Área construída (m²)</span><span class="sl-val" id="v-area">44 m²</span></div><input type="range" id="area" min="20" max="120" step="1" value="44"></div>
+        <div class="sl-group"><div class="sl-row"><span class="sl-label">Repasse ao proprietário (R$/lote)</span><span class="sl-val" id="v-terra">R$ 68.000</span></div><input type="range" id="terra" min="20000" max="200000" step="1000" value="68000"></div>
+        <div class="sl-group"><div class="sl-row"><span class="sl-label">Número de lotes</span><span class="sl-val" id="v-lotes">85 lotes</span></div><input type="range" id="lotes" min="10" max="300" step="1" value="85"></div>
+        <div class="sl-group"><span class="sl-label" style="display:block;margin-bottom:6px">Custos indiretos</span><select id="indiretos"><option value="0.10">10% do valor de venda</option><option value="0.12" selected>12% do valor de venda</option><option value="0.15">15% do valor de venda</option><option value="0.18">18% do valor de venda</option><option value="0.20">20% do valor de venda</option></select></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Composição do preço de venda</div>
+        <div class="legend">
+          <span class="leg-item"><span class="leg-dot" style="background:#1D9E75"></span>Construção</span>
+          <span class="leg-item"><span class="leg-dot" style="background:#185FA5"></span>Terra</span>
+          <span class="leg-item"><span class="leg-dot" style="background:#888780"></span>Indiretos</span>
+          <span class="leg-item"><span class="leg-dot" style="background:#639922"></span>Lucro</span>
+        </div>
+        <div class="stk"><div class="sg" id="sg-c" style="background:#1D9E75"></div><div class="sg" id="sg-t" style="background:#185FA5"></div><div class="sg" id="sg-i" style="background:#888780"></div><div class="sg" id="sg-l" style="background:#639922"></div></div>
+        <div class="bt-row"><span class="bt-key"><span style="display:inline-block;width:7px;height:7px;background:#1D9E75;border-radius:2px;margin-right:4px"></span>Construção</span><span class="bt-val" id="td-c">R$ 98.820</span></div>
+        <div class="bt-row"><span class="bt-key"><span style="display:inline-block;width:7px;height:7px;background:#185FA5;border-radius:2px;margin-right:4px"></span>Terra</span><span class="bt-val" id="td-t">R$ 68.000</span></div>
+        <div class="bt-row"><span class="bt-key"><span style="display:inline-block;width:7px;height:7px;background:#888780;border-radius:2px;margin-right:4px"></span>Indiretos</span><span class="bt-val" id="td-i">R$ 27.240</span></div>
+        <div class="bt-row"><span class="bt-key" style="font-weight:600;color:var(--text)">Total custos</span><span class="bt-val" id="td-tot">R$ 194.060</span></div>
+        <div class="bt-row"><span class="bt-key"><span style="display:inline-block;width:7px;height:7px;background:#639922;border-radius:2px;margin-right:4px"></span>Lucro líquido</span><span class="bt-val accent" id="td-l">R$ 32.940</span></div>
+        <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center">
+          <div><span style="font-size:11px;color:var(--hint)">Payback estimado</span><br><span style="font-size:15px;font-weight:600;color:var(--text)" id="s-payback">~6 meses</span></div>
+          <button class="btn" onclick="saveScenario()">Salvar cenário</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="sec-comparacao" class="section">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <span style="font-size:13px;color:var(--muted)">Até 3 cenários salvos</span>
+        <button class="btn" onclick="clearScenarios()">Limpar</button>
+      </div>
+      <div id="comp-list"></div>
+      <div id="comp-empty" class="empty-state">Nenhum cenário salvo ainda.<br>Ajuste os parâmetros e toque em<br><strong>"Salvar cenário"</strong>.</div>
+    </div>
+
+    <div id="sec-sensibilidade" class="section">
+      <div class="card"><div class="card-title">Impacto na margem (variação +10%)</div><div id="sens-bars"></div></div>
+      <div class="card"><div class="card-title">Heatmap preço × custo de construção</div><div class="heat-wrap"><table class="heat-table" id="sens-table"></table></div></div>
+    </div>
+
+    <div id="sec-evolucao" class="section">
+      <div class="card"><div class="card-title">Lucro total acumulado × lotes vendidos</div><div class="chart-wrap"><canvas id="chart-evolucao"></canvas></div></div>
+      <div class="card"><div class="card-title">Margem (%) × preço de venda</div><div class="chart-wrap"><canvas id="chart-margem"></canvas></div></div>
+    </div>
+
+    <div id="sec-exportar" class="section">
+      <div class="card">
+        <div class="card-title">Resumo do cenário atual</div>
+        <div class="export-row"><span class="export-key">Preço de venda</span><span class="export-val" id="ex-preco">—</span></div>
+        <div class="export-row"><span class="export-key">Custo construção</span><span class="export-val" id="ex-custo">—</span></div>
+        <div class="export-row"><span class="export-key">Área construída</span><span class="export-val" id="ex-area">—</span></div>
+        <div class="export-row"><span class="export-key">Repasse terra</span><span class="export-val" id="ex-terra">—</span></div>
+        <div class="export-row"><span class="export-key">Número de lotes</span><span class="export-val" id="ex-lotes">—</span></div>
+        <div class="export-row"><span class="export-key">Custos indiretos</span><span class="export-val" id="ex-ind">—</span></div>
+        <div class="export-row"><span class="export-key">Lucro / unidade</span><span class="export-val" style="color:var(--orange)" id="ex-lucro">—</span></div>
+        <div class="export-row"><span class="export-key">Margem</span><span class="export-val" style="color:var(--orange)" id="ex-margem">—</span></div>
+        <div class="export-row"><span class="export-key">VGV total</span><span class="export-val" style="color:var(--blue)" id="ex-vgv">—</span></div>
+        <div class="export-row"><span class="export-key">Lucro total</span><span class="export-val" style="color:var(--green)" id="ex-ltotal">—</span></div>
+      </div>
+      <div class="btn-group">
+        <button class="btn primary full" onclick="exportCSV()">Baixar CSV</button>
+        <button class="btn full" onclick="exportJSON()">Baixar JSON</button>
+        <button class="btn full" id="btn-copy" onclick="exportTXT()">Copiar resumo</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+let scenarios=[],chartEv=null,chartMg=null;
+function fmt(n){return'R$ '+Math.round(n).toLocaleString('pt-BR')}
+function fmtM(n){return n>=1e6?'R$ '+(n/1e6).toFixed(1).replace('.',',')+'M':fmt(n)}
+function pct(n){return n.toFixed(1).replace('.',',')+'%'}
+function getP(){return{preco:+document.getElementById('preco').value,custo:+document.getElementById('custo').value,area:+document.getElementById('area').value,terra:+document.getElementById('terra').value,lotes:+document.getElementById('lotes').value,taxaInd:+document.getElementById('indiretos').value}}
+function calcFrom(p){const c=p.custo*p.area,i=p.preco*p.taxaInd,tot=c+p.terra+i,l=p.preco-tot,m=(l/p.preco)*100,v=p.preco*p.lotes,lt=l*p.lotes,roi=(l/tot)*100;return{constr:c,ind:i,totalCost:tot,lucro:l,margem:m,vgv:v,lucroTotal:lt,roi}}
+function badgeClass(m){return m>=10?'bg':m>=5?'bo':'br'}
+function badgeText(m){return m>=15?'ótima':m>=10?'boa':m>=5?'razoável':'baixa'}
+function calc(){
+  const p=getP(),r=calcFrom(p);
+  document.getElementById('v-preco').textContent=fmt(p.preco);
+  document.getElementById('v-custo').textContent='R$ '+p.custo.toLocaleString('pt-BR')+'/m²';
+  document.getElementById('v-area').textContent=p.area+' m²';
+  document.getElementById('v-terra').textContent=fmt(p.terra);
+  document.getElementById('v-lotes').textContent=p.lotes+' lotes';
+  document.getElementById('s-lucro').textContent=fmt(r.lucro);
+  document.getElementById('s-lucro').style.color=r.lucro>0?'var(--orange)':'#A32D2D';
+  document.getElementById('s-margem').textContent=pct(r.margem);
+  const b=document.getElementById('s-badge');b.className='badge '+badgeClass(r.margem);b.textContent=badgeText(r.margem);
+  document.getElementById('s-vgv').textContent=fmtM(r.vgv);
+  document.getElementById('s-lotes-label').textContent=p.lotes+' lotes';
+  document.getElementById('s-ltotal').textContent=fmtM(r.lucroTotal);
+  document.getElementById('s-roi').textContent=pct(r.roi);
+  document.getElementById('s-pe').textContent=fmt(r.totalCost);
+  document.getElementById('s-payback').textContent=r.roi>0?'~'+Math.round(12/(r.roi/100))+' meses':'—';
+  document.getElementById('td-c').textContent=fmt(r.constr);
+  document.getElementById('td-t').textContent=fmt(p.terra);
+  document.getElementById('td-i').textContent=fmt(r.ind);
+  document.getElementById('td-tot').textContent=fmt(r.totalCost);
+  document.getElementById('td-l').textContent=fmt(r.lucro);
+  ['c','t','i','l'].forEach((k,i)=>{const w=Math.max(0,[r.constr,p.terra,r.ind,r.lucro][i]/p.preco*100);document.getElementById('sg-'+k).style.width=w+'%'});
+  document.getElementById('ex-preco').textContent=fmt(p.preco);
+  document.getElementById('ex-custo').textContent='R$ '+p.custo.toLocaleString('pt-BR')+'/m²';
+  document.getElementById('ex-area').textContent=p.area+' m²';
+  document.getElementById('ex-terra').textContent=fmt(p.terra);
+  document.getElementById('ex-lotes').textContent=p.lotes;
+  document.getElementById('ex-ind').textContent=Math.round(p.taxaInd*100)+'%';
+  document.getElementById('ex-lucro').textContent=fmt(r.lucro);
+  document.getElementById('ex-margem').textContent=pct(r.margem);
+  document.getElementById('ex-vgv').textContent=fmtM(r.vgv);
+  document.getElementById('ex-ltotal').textContent=fmtM(r.lucroTotal);
+}
+function saveScenario(){const p=getP(),r=calcFrom(p);if(scenarios.length>=3)scenarios.shift();scenarios.push({name:'Cenário '+(scenarios.length+1),p,r});renderCompare();switchTab('comparacao')}
+function clearScenarios(){scenarios=[];renderCompare()}
+function renderCompare(){
+  const list=document.getElementById('comp-list'),empty=document.getElementById('comp-empty');
+  if(!scenarios.length){list.innerHTML='';empty.style.display='block';return}
+  empty.style.display='none';
+  const base=scenarios[0];
+  list.innerHTML=scenarios.map((sc,i)=>{
+    const r=sc.r,p=sc.p,isBase=i===0;
+    const dv=(v,bv)=>isBase?'':(`<span class="diff-pill ${v>=bv?'diff-pos':'diff-neg'}">${v>=bv?'+':''}${Math.round(v-bv).toLocaleString('pt-BR')}</span>`);
+    const dp=(v,bv)=>isBase?'':(`<span class="diff-pill ${v>=bv?'diff-pos':'diff-neg'}">${v>=bv?'+':''}${(v-bv).toFixed(1)}pp</span>`);
+    return`<div class="comp-card ${isBase?'base-sc':''}">
+      <div class="comp-name">${sc.name}${isBase?' <span style="font-size:11px;font-weight:400;color:var(--hint)">(base)</span>':''}</div>
+      <div class="comp-row"><span class="comp-key">Preço venda</span><span class="comp-val">${fmt(p.preco)}</span></div>
+      <div class="comp-row"><span class="comp-key">Custo/m²</span><span class="comp-val">R$${p.custo.toLocaleString('pt-BR')}</span></div>
+      <div class="comp-row"><span class="comp-key">Terra</span><span class="comp-val">${fmt(p.terra)}</span></div>
+      <div class="comp-row"><span class="comp-key">Lotes</span><span class="comp-val">${p.lotes}</span></div>
+      <div class="comp-row"><span class="comp-key">Lucro/unidade</span><span class="comp-val ${r.lucro>=0?'pos':'neg'}">${fmt(r.lucro)}${dv(r.lucro,base.r.lucro)}</span></div>
+      <div class="comp-row"><span class="comp-key">Margem</span><span class="comp-val ${r.margem>=10?'pos':'neg'}">${pct(r.margem)}${dp(r.margem,base.r.margem)}</span></div>
+      <div class="comp-row"><span class="comp-key">VGV total</span><span class="comp-val">${fmtM(r.vgv)}</span></div>
+      <div class="comp-row"><span class="comp-key">Lucro total</span><span class="comp-val pos">${fmtM(r.lucroTotal)}</span></div>
+    </div>`;
+  }).join('');
+}
+function renderSens(){
+  const p=getP(),base=calcFrom(p).margem;
+  const vars=[
+    {label:'Preço de venda +10%',d:calcFrom({...p,preco:p.preco*1.1}).margem-base},
+    {label:'Custo construção +10%',d:calcFrom({...p,custo:p.custo*1.1}).margem-base},
+    {label:'Repasse terra +10%',d:calcFrom({...p,terra:p.terra*1.1}).margem-base},
+    {label:'Custos indiretos +10%',d:calcFrom({...p,taxaInd:p.taxaInd*1.1}).margem-base},
+    {label:'Área construída +10%',d:calcFrom({...p,area:p.area*1.1}).margem-base},
+  ];
+  const mx=Math.max(...vars.map(x=>Math.abs(x.d)),0.1);
+  document.getElementById('sens-bars').innerHTML=vars.map(x=>{
+    const col=x.d>=0?'#3B6D11':'#A32D2D';
+    return`<div class="sens-row"><span class="sens-label">${x.label}</span><div class="sens-bar-bg"><div class="sens-bar-fill" style="width:${Math.abs(x.d)/mx*100}%;background:${col}"></div></div><span class="sens-pct" style="color:${col}">${x.d>=0?'+':''}${x.d.toFixed(1)}pp</span></div>`;
+  }).join('');
+  const precos=[p.preco*.85,p.preco*.9,p.preco*.95,p.preco,p.preco*1.05,p.preco*1.1,p.preco*1.15];
+  const custos=[p.custo*.85,p.custo*.9,p.custo*.95,p.custo,p.custo*1.05,p.custo*1.1];
+  const t=document.getElementById('sens-table');
+  let h=`<tr><th>↓Preço/Custo→</th>${custos.map(c=>`<th>R$${Math.round(c/1000)}k</th>`).join('')}</tr>`;
+  precos.forEach(pr=>{
+    h+=`<tr><th style="text-align:left">R$${Math.round(pr/1000)}k</th>`;
+    custos.forEach(c=>{
+      const m=calcFrom({...p,preco:pr,custo:c}).margem;
+      const bg=m>=15?'#EAF3DE':m>=10?'#d4edbe':m>=5?'#FAEEDA':'#FCEBEB';
+      const tc=m>=15?'#27500A':m>=10?'#3B6D11':m>=5?'#633806':'#791F1F';
+      h+=`<td style="background:${bg};color:${tc};border:${pr===p.preco&&c===p.custo?'2px solid #D85A30':'none'}">${m.toFixed(0)}%</td>`;
+    });
+    h+='</tr>';
+  });
+  t.innerHTML=h;
+}
+function renderCharts(){
+  const p=getP(),maxL=Math.max(p.lotes*2,50),step=Math.max(1,Math.floor(maxL/15));
+  const labels=[],dataL=[];
+  for(let i=0;i<=maxL;i+=step){labels.push(i);dataL.push(Math.round(calcFrom({...p,lotes:i}).lucroTotal))}
+  if(chartEv)chartEv.destroy();
+  chartEv=new Chart(document.getElementById('chart-evolucao'),{type:'line',data:{labels,datasets:[{data:dataL,borderColor:'#D85A30',backgroundColor:'rgba(216,90,48,0.1)',fill:true,tension:.3,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'Lotes',font:{size:10}},ticks:{color:'#888',font:{size:10}}},y:{ticks:{color:'#888',font:{size:10},callback:v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1000?(v/1000).toFixed(0)+'k':v}}}}});
+  const pR=[],mR=[];
+  for(let pr=p.preco*.7;pr<=p.preco*1.3;pr+=p.preco*.05){pR.push(Math.round(pr));mR.push(parseFloat(calcFrom({...p,preco:pr}).margem.toFixed(2)))}
+  if(chartMg)chartMg.destroy();
+  chartMg=new Chart(document.getElementById('chart-margem'),{type:'line',data:{labels:pR.map(v=>'R$'+(v/1000).toFixed(0)+'k'),datasets:[{data:mR,borderColor:'#185FA5',backgroundColor:'rgba(24,95,165,0.08)',fill:true,tension:.3,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#888',font:{size:10},maxRotation:45,maxTicksLimit:8}},y:{ticks:{color:'#888',font:{size:10},callback:v=>v.toFixed(0)+'%'}}}}});
+}
+function exportCSV(){
+  const p=getP(),r=calcFrom(p);
+  const rows=[['Parâmetro','Valor'],['Preço de Venda',p.preco],['Custo Construção (R$/m²)',p.custo],['Área (m²)',p.area],['Terra (R$/lote)',p.terra],['Lotes',p.lotes],['Custos Indiretos (%)',p.taxaInd*100],['',''],['Custo Construção Total',Math.round(r.constr)],['Custos Indiretos Total',Math.round(r.ind)],['Total Custos',Math.round(r.totalCost)],['Lucro/Unidade',Math.round(r.lucro)],['Margem (%)',r.margem.toFixed(2)],['VGV Total',Math.round(r.vgv)],['Lucro Total',Math.round(r.lucroTotal)],['ROI (%)',r.roi.toFixed(2)]];
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(rows.map(r=>r.join(';')).join('\n'));a.download='viabilidade.csv';a.click();
+}
+function exportJSON(){
+  const p=getP(),r=calcFrom(p);
+  const d={parametros:{precoVenda:p.preco,custoM2:p.custo,area:p.area,terraLote:p.terra,lotes:p.lotes,custosIndiretos:p.taxaInd},resultados:{custoConstrucao:Math.round(r.constr),custosIndiretos:Math.round(r.ind),totalCustos:Math.round(r.totalCost),lucroUnidade:Math.round(r.lucro),margem:parseFloat(r.margem.toFixed(2)),vgvTotal:Math.round(r.vgv),lucroTotal:Math.round(r.lucroTotal),roi:parseFloat(r.roi.toFixed(2))}};
+  const a=document.createElement('a');a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(d,null,2));a.download='viabilidade.json';a.click();
+}
+function exportTXT(){
+  const p=getP(),r=calcFrom(p);
+  const txt=`SIMULADOR DE VIABILIDADE\n${'='.repeat(30)}\nPreço: ${fmt(p.preco)} | Área: ${p.area}m²\nCusto/m²: R$${p.custo} | Terra: ${fmt(p.terra)}\nLotes: ${p.lotes} | Indiretos: ${Math.round(p.taxaInd*100)}%\n\nTotal custos: ${fmt(r.totalCost)}\nLucro/unidade: ${fmt(r.lucro)}\nMargem: ${pct(r.margem)}\nVGV total: ${fmtM(r.vgv)}\nLucro total: ${fmtM(r.lucroTotal)}\nROI: ${pct(r.roi)}`;
+  if(navigator.clipboard){navigator.clipboard.writeText(txt).then(()=>{const b=document.getElementById('btn-copy');b.textContent='Copiado!';setTimeout(()=>b.textContent='Copiar resumo',2000)})}
+}
+function switchTab(id){
+  document.querySelectorAll('.tab').forEach((t,i)=>{t.classList.toggle('active',['simulador','comparacao','sensibilidade','evolucao','exportar'][i]===id)});
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('sec-'+id).classList.add('active');
+  if(id==='evolucao')setTimeout(renderCharts,50);
+  if(id==='sensibilidade')renderSens();
+}
+['preco','custo','area','terra','lotes'].forEach(id=>document.getElementById(id).addEventListener('input',calc));
+document.getElementById('indiretos').addEventListener('change',calc);
+calc();
+</script>
+</body>
+</html>
